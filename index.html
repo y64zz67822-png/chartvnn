@@ -37,7 +37,9 @@ nav button.on{background:none;color:var(--acc)}
 .bar{display:flex;gap:6px;overflow-x:auto;flex-shrink:0;padding-bottom:6px;scrollbar-width:none}
 .bar button,.bar select{flex-shrink:0;min-height:36px;font-size:14px;padding:0 10px}
 #info{font-size:12px;min-height:34px;font-variant-numeric:tabular-nums;line-height:17px}
-#chart{flex:1;width:100%;min-height:0;touch-action:none;display:block}
+#wrap{flex:1;min-height:0;position:relative}
+#chart{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#auto{position:absolute;right:0;bottom:22px;min-height:30px;font-size:12px;padding:0 8px;opacity:.9}
 #msg{font-size:13px;min-height:18px}
 .chips{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;flex-shrink:0}.chips button{flex-shrink:0;font-size:14px}
 #q{width:100%;margin-bottom:8px;flex-shrink:0}
@@ -63,7 +65,7 @@ p{font-size:13px;color:var(--mute);line-height:1.5}a{color:var(--acc)}
   <div class="bar" id="tfs"></div>
   <div class="bar" id="inds"></div>
   <div id="info"></div>
-  <canvas id="chart"></canvas>
+  <div id="wrap"><canvas id="chart"></canvas><button id="auto" class="on" hidden>Tự động</button></div>
   <div id="msg" class="warn"></div>
   <div class="bar" id="tools"><button data-tool="trend">╱ Xu hướng</button><button data-tool="hline">― Đường ngang</button><button id="undo">↶ Hoàn tác</button><button id="clear">Xóa hình vẽ</button></div>
 </section>
@@ -82,7 +84,7 @@ p{font-size:13px;color:var(--mute);line-height:1.5}a{color:var(--acc)}
     <input id="key" type="password" placeholder="Khóa API Twelve Data" autocomplete="off">
     <button class="on">Lưu khóa</button>
     <p>Khóa cần cho cổ phiếu Mỹ và forex. Đăng ký tại <a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>. Khóa chỉ lưu trên máy này.</p>
-    <p>Xoay ngang điện thoại để xem biểu đồ rộng hơn. Chạm giữ biểu đồ để xem giá, chụm 2 ngón để phóng to.</p>
+    <p>Xoay ngang điện thoại để xem biểu đồ rộng hơn. Chụm 2 ngón để zoom. Kéo thang giá (bên phải) lên xuống để co giãn giá, kéo thang ngày (bên dưới) sang ngang để co giãn thời gian. Chạm đúp để về mặc định. Chạm giữ để xem giá.</p>
   </form>
 </section>
 </main>
@@ -263,12 +265,12 @@ let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(
 
 // ---------- Biểu đồ ----------
 const cv = $('#chart'), g = cv.getContext('2d'), AXIS = 62;
-let cur = null, data = [], calc = {}, count = 60, offset = 0, pick = null, timer, run = 0, view = null, tool = null, first = null;
+let cur = null, data = [], calc = {}, count = 60, offset = -3, pick = null, manual = null, glide = 0, timer, run = 0, view = null, tool = null, first = null;
 const key = () => cur[0] + ':' + cur[1];
-function stop(){ run++; clearTimeout(timer) }
+function stop(){ run++; clearTimeout(timer); cancelAnimationFrame(glide) }
 function openChart(item){ cur = item; prefs.last = item; save(); $('#title').textContent = item[1]; if(screen === 'detail') load(true); else show('detail') }
 function load(reset){
-  stop(); if(reset){ data = []; offset = 0; count = 60 } pick = null; tool = null; first = null; view = null;
+  stop(); if(reset){ data = []; offset = -3; count = 60; manual = null; $('#auto').hidden = true } pick = null; tool = null; first = null; view = null;
   $('#msg').textContent = 'Đang tải…'; buttons(); draw(); tick(run);
 }
 async function tick(mine){
@@ -304,20 +306,22 @@ function draw(){
   g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h); $('#info').replaceChildren();
   if(!data.length) return;
   const C = {up:css('--up'), down:css('--down'), line:css('--line'), mute:css('--mute'), acc:css('--acc'), text:css('--text')};
-  const n = Math.min(count, data.length);
-  offset = Math.max(0, Math.min(offset, data.length - n));
-  const start = data.length - n - Math.round(offset), part = data.slice(start, start+n), ind = prefs.ind;
-  const pw = w - AXIS, step = pw/n, bottom = h - 18;
+  clamp();
+  const left = data.length - offset - count;
+  const start = Math.max(0, Math.floor(left)), end = Math.min(data.length, Math.ceil(left + count));
+  const n = end - start, shift = start - left, part = data.slice(start, end), ind = prefs.ind;
+  const pw = w - AXIS, step = pw/count, bottom = h - 18;
   const subs = ['rsi','macd'].filter(k => ind[k]);
   const sh = Math.min(100, bottom*(subs.length > 1 ? 0.2 : 0.24)), ph = bottom - subs.length*sh;
-  const x = i => (i + 0.5)*step;
+  const x = i => (i + shift + 0.5)*step;
   const slice = a => a.slice(start, start+n);
   let vals = part.flatMap(c => prefs.type === 'candle' ? [c.l, c.h] : [c.c]);
   if(ind.bb) vals = vals.concat([...slice(calc.bb[0]), ...slice(calc.bb[2])].filter(v => v !== null));
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = (hi-lo)*0.08 || hi*0.001 || 1; lo -= pad; hi += pad;
+  if(manual){ lo = manual.lo; hi = manual.hi }
   const y = v => (hi - v)/(hi - lo)*ph;
-  view = {start, n, step, lo, hi, ph};
+  view = {start, n, step, shift, lo, hi, ph, pw, bottom};
   g.font = '11px -apple-system,sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
 
   for(let k = 0; k <= 4; k++){
@@ -415,8 +419,8 @@ const saveDrawings = () => store.set('drawings', drawings);
 $('#undo').onclick = () => { if(first) first = null; else if(cur) (drawings[key()] || []).pop(); saveDrawings(); hint(); draw() };
 $('#clear').onclick = () => { if(cur && (drawings[key()] || []).length && confirm('Xóa hết hình vẽ của ' + cur[1] + '?')){ delete drawings[key()]; saveDrawings(); draw() } };
 function place(px, py){
-  if(!view || px > view.step*view.n || py > view.ph || data.length < 2) return;
-  const i = Math.max(0, Math.min(data.length-1, view.start + Math.floor(px/view.step)));
+  if(!view || px > view.pw || py > view.ph || data.length < 2) return;
+  const i = Math.max(0, Math.min(data.length-1, view.start + at(px)));
   const point = {t:data[i].t, p:view.hi - py/view.ph*(view.hi-view.lo)};
   const list = drawings[key()] ||= [];
   if(tool === 'hline') list.push({type:'hline', p:point.p});
@@ -427,31 +431,84 @@ function place(px, py){
 $('#type').onchange = e => { prefs.type = e.target.value; save(); draw() };
 
 // ---------- Cử chỉ ----------
-const pts = new Map(); let g0, hold, holding = false, tap = null;
-const stepW = () => (cv.clientWidth - AXIS)/Math.max(1, Math.min(count, data.length));
-const at = px => Math.floor(px/stepW());
-function begin(){ const p = [...pts.values()]; g0 = p.length > 1 ? {dist:Math.abs(p[0].x-p[1].x) || 1, count:Math.min(count, data.length || count)} : p.length ? {x:p[0].x, offset} : null }
+// Kéo: trượt (có đà). Chụm: zoom quanh vị trí ngón tay. Kéo thang giá / thang ngày: co giãn trục.
+const pts = new Map(); let g0 = null, hold, holding = false, tap = null, lastTap = 0, trail = [];
+const MIN = 10;
+function clamp(){
+  count = Math.max(MIN, Math.min(Math.max(MIN, Math.min(500, data.length*1.2)), count));
+  offset = Math.max(-count*0.8, Math.min(data.length - Math.min(5, data.length), offset));
+}
+const at = px => Math.floor(px/view.step - view.shift);
+const plotW = () => cv.clientWidth - AXIS;
+function resetView(){ cancelAnimationFrame(glide); manual = null; count = 60; offset = -3; $('#auto').hidden = true; draw() }
+function begin(){
+  const p = [...pts.values()]; g0 = null;
+  if(!view || !p.length) return;
+  if(p.length > 1){
+    const mid = (p[0].x + p[1].x)/2;
+    g0 = {mode:'pinch', dist:Math.max(20, Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y)), count, anchor:data.length - offset - count + mid/plotW()*count};
+  } else {
+    const {x, y} = p[0];
+    const mode = x > plotW() && y < view.ph ? 'price' : y > view.bottom ? 'time' : 'pan';
+    g0 = {mode, x, y, offset, count, lo:manual ? manual.lo : view.lo, hi:manual ? manual.hi : view.hi, ph:view.ph, inPrice:y < view.ph};
+  }
+}
 cv.onpointerdown = e => {
-  cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.offsetX}); begin(); clearTimeout(hold); holding = false; pick = null;
-  tap = pts.size === 1 ? {x:e.offsetX, y:e.offsetY} : null;
-  if(tap && !tool){ const px = e.offsetX; hold = setTimeout(() => { holding = true; pick = at(px); draw() }, 350) }
+  cv.setPointerCapture(e.pointerId); cancelAnimationFrame(glide);
+  pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY}); begin(); clearTimeout(hold); holding = false; pick = null;
+  tap = pts.size === 1 ? {x:e.offsetX, y:e.offsetY} : null; trail = [];
+  if(tap && !tool && g0 && g0.mode === 'pan'){ const px = e.offsetX; hold = setTimeout(() => { holding = true; tap = null; pick = at(px); draw() }, 350) }
   draw();
 };
 cv.onpointermove = e => {
-  if(!pts.has(e.pointerId) || !data.length) return;
-  pts.set(e.pointerId, {x:e.offsetX}); const p = [...pts.values()];
-  if(tap && Math.hypot(e.offsetX-tap.x, e.offsetY-tap.y) > 8){ tap = null; clearTimeout(hold) }
-  if(p.length > 1){ clearTimeout(hold); count = Math.round(Math.max(20, Math.min(200, g0.count*g0.dist/(Math.abs(p[0].x-p[1].x) || 1)))) }
-  else if(holding) pick = at(e.offsetX);
-  else if(!tap) offset = Math.round(g0.offset + (e.offsetX-g0.x)/stepW());
+  if(!pts.has(e.pointerId) || !g0) return;
+  pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY}); const p = [...pts.values()];
+  if(tap && Math.hypot(e.offsetX-tap.x, e.offsetY-tap.y) > 6){ tap = null; clearTimeout(hold) }
+  if(g0.mode === 'pinch' && p.length > 1){
+    clearTimeout(hold);
+    count = g0.count*g0.dist/Math.max(20, Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y)); clamp();
+    offset = data.length - count - g0.anchor + (p[0].x + p[1].x)/2/plotW()*count;
+  } else if(holding) pick = at(e.offsetX);
+  else if(!tap){
+    const dx = e.offsetX - g0.x, dy = e.offsetY - g0.y;
+    if(g0.mode === 'price'){
+      const mid = (g0.hi + g0.lo)/2, half = (g0.hi - g0.lo)/2*Math.exp(Math.max(-600, Math.min(600, dy))/180);
+      manual = {lo:mid-half, hi:mid+half}; $('#auto').hidden = false;
+    } else if(g0.mode === 'time'){
+      const right = g0.offset; count = g0.count*Math.exp(-dx/180); clamp(); offset = right;
+    } else {
+      offset = g0.offset + dx/plotW()*g0.count;
+      if(manual && g0.inPrice){ const d = dy/g0.ph*(g0.hi - g0.lo); manual = {lo:g0.lo + d, hi:g0.hi + d} }
+      trail.push({x:e.offsetX, t:performance.now()}); if(trail.length > 6) trail.shift();
+    }
+  }
   draw();
 };
+function fling(){
+  const a = trail[0], b = trail.at(-1);
+  if(!b || b.t - a.t < 10 || performance.now() - b.t > 60) return;
+  let v = Math.max(-3, Math.min(3, (b.x - a.x)/(b.t - a.t))), prev = performance.now(); // px mỗi mili giây
+  const frame = now => {
+    const dt = Math.max(0, Math.min(40, now - prev)); prev = now;
+    const before = offset + v*dt/plotW()*count; offset = before; v *= Math.exp(-dt/280); draw();
+    if(Math.abs(v) > 0.03 && offset === before) glide = requestAnimationFrame(frame);
+  };
+  glide = requestAnimationFrame(frame);
+}
 function end(e, ok){
+  if(!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId); clearTimeout(hold);
-  const t = tap; tap = null; holding = false; pick = null; begin();
-  if(ok && t && tool) place(t.x, t.y); else draw();
+  const t = tap, mode = g0 && g0.mode; tap = null; holding = false; pick = null;
+  if(pts.size){ begin(); trail = []; return draw() }
+  g0 = null;
+  if(ok && t && tool) place(t.x, t.y);
+  else if(ok && t){ const now = performance.now(); if(now - lastTap < 300){ lastTap = 0; return resetView() } lastTap = now }
+  else if(ok && mode === 'pan') fling();
+  draw();
 }
 cv.onpointerup = e => end(e, true); cv.onpointercancel = e => end(e, false);
+for(const ev of ['gesturestart','gesturechange','dblclick']) document.addEventListener(ev, e => e.preventDefault());
+$('#auto').onclick = () => { manual = null; $('#auto').hidden = true; draw() };
 
 // ---------- Khởi động ----------
 function theme(){
