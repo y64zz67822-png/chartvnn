@@ -436,7 +436,7 @@ const pts = new Map(); let g0 = null, hold, holding = false, tap = null, lastTap
 const MIN = 10;
 function clamp(){
   count = Math.max(MIN, Math.min(Math.max(MIN, Math.min(500, data.length*1.2)), count));
-  offset = Math.max(-count*0.8, Math.min(data.length - Math.min(5, data.length), offset));
+  offset = Math.max(-(count - 3), Math.min(data.length - Math.min(5, data.length), offset));
 }
 const at = px => Math.floor(px/view.step - view.shift);
 const plotW = () => cv.clientWidth - AXIS;
