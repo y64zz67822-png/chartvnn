@@ -4,262 +4,468 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ChartVN">
 <meta name="theme-color" content="#0e1117">
 <link rel="apple-touch-icon" href="icon.png">
 <title>ChartVN</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:#0e1117;color:#e6e8ec;font:16px -apple-system,system-ui,sans-serif;overflow:hidden}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);background:#0e1117}
+:root{--bg:#0e1117;--card:#1b2029;--line:#222936;--text:#e6e8ec;--mute:#8b93a1;--acc:#2962ff;--up:#26a69a;--down:#ef5350}
+:root.light{--bg:#fff;--card:#eef0f4;--line:#e3e6ec;--text:#131722;--mute:#68707d;--up:#07897b;--down:#d9363a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input{-webkit-user-select:text;user-select:text}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:16px -apple-system,system-ui,sans-serif}
+body{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px}
 [hidden]{display:none!important}
-header{display:flex;align-items:center;gap:8px;min-height:56px}
-h1{flex:1;font-size:24px}
-button,select,input{font:inherit;color:inherit;background:#1b2029;border:0;border-radius:10px;min-height:44px;padding:0 14px}
-button.on{background:#2962ff;color:#fff}
-#list{overflow-y:auto;flex:1}
-h2{font-size:13px;color:#8b93a1;margin:16px 0 4px}
-.row{display:flex;align-items:center;border-bottom:1px solid #1f2530;min-height:60px}
-.row .open{flex:1;display:flex;justify-content:space-between;align-items:center;background:none;padding:0;min-height:60px;border-radius:0}
-.row b{font-size:17px}.quote{text-align:right;font-variant-numeric:tabular-nums}.quote small{display:block}
-.up{color:#26a69a}.down{color:#ef5350}.warn{color:#f5c542}
-.del{background:none;color:#ef5350;padding:0 0 0 14px}
-.bar{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
-#info{font-size:13px;min-height:38px;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:8px;min-height:52px}
+h1{flex:1;font-size:22px}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:0;border-radius:9px;min-height:40px;padding:0 12px}
+button.on{background:var(--acc);color:#fff}
+.scroll{overflow-y:auto;flex:1;min-height:0}
+h2{font-size:13px;color:var(--mute);margin:14px 0 2px}
+.row{display:flex;align-items:center;border-bottom:1px solid var(--line);min-height:58px;gap:8px}
+.row .open{flex:1;display:flex;justify-content:space-between;align-items:center;background:none;padding:0;min-height:58px;border-radius:0;text-align:left}
+.quote{text-align:right;font-variant-numeric:tabular-nums}.quote small{display:block}
+.row small{color:var(--mute)}.row small.up,.up{color:var(--up)}.row small.down,.down{color:var(--down)}
+.warn{color:#d99a00}.del{background:none;color:var(--mute);font-size:20px}
+nav{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;font-size:12px;color:var(--mute);min-height:52px;padding:0}
+nav button span{display:block;font-size:20px;line-height:24px}
+nav button.on{background:none;color:var(--acc)}
+.bar{display:flex;gap:6px;overflow-x:auto;flex-shrink:0;padding-bottom:6px;scrollbar-width:none}
+.bar button,.bar select{flex-shrink:0;min-height:36px;font-size:14px;padding:0 10px}
+#info{font-size:12px;min-height:34px;font-variant-numeric:tabular-nums;line-height:17px}
 #chart{flex:1;width:100%;min-height:0;touch-action:none;display:block}
-#msg{font-size:13px;min-height:20px;padding:4px 0}
+#msg{font-size:13px;min-height:18px}
+.chips{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;flex-shrink:0}.chips button{flex-shrink:0;font-size:14px}
+#q{width:100%;margin-bottom:8px;flex-shrink:0}
 form{display:flex;flex-direction:column;gap:12px;margin-top:8px}
-p{font-size:13px;color:#8b93a1;line-height:1.5}a{color:#6d9bff}
+p{font-size:13px;color:var(--mute);line-height:1.5}a{color:var(--acc)}
+@media (orientation:landscape) and (max-height:500px){
+ nav{display:none}#detail header{min-height:34px}#detail h1{font-size:16px}
+ #tools{display:none}#info{min-height:17px}#info div{display:inline;margin-right:8px}
+ #detail .bar button{min-height:30px}#detail{padding-bottom:env(safe-area-inset-bottom)}
+}
 </style>
 </head>
 <body>
+<main>
 <section class="screen" id="home">
-  <header><h1>Theo dõi</h1><button id="reload" aria-label="Tải lại">↻</button><button id="gear">Cài đặt</button><button id="plus" class="on" aria-label="Thêm mã">＋</button></header>
-  <div id="list"></div>
+  <header><h1>Theo dõi</h1><button id="reload" aria-label="Tải lại">↻</button></header>
+  <div id="list" class="scroll"></div>
 </section>
 
 <section class="screen" id="detail" hidden>
-  <header><button class="back">‹ Quay lại</button><h1 id="title"></h1></header>
-  <div class="bar" id="tfs"><button data-tf="15m">15p</button><button data-tf="1h">1g</button><button data-tf="1d">1N</button><span style="flex:1"></span><button id="ma20">MA20</button><button id="ma50">MA50</button></div>
+  <header><button id="back" aria-label="Quay lại">‹</button><h1 id="title"></h1>
+    <select id="type" aria-label="Kiểu biểu đồ"><option value="candle">Nến</option><option value="line">Đường</option><option value="area">Vùng</option></select></header>
+  <div class="bar" id="tfs"></div>
+  <div class="bar" id="inds"></div>
   <div id="info"></div>
   <canvas id="chart"></canvas>
   <div id="msg" class="warn"></div>
+  <div class="bar" id="tools"><button data-tool="trend">╱ Xu hướng</button><button data-tool="hline">― Đường ngang</button><button id="undo">↶ Hoàn tác</button><button id="clear">Xóa hình vẽ</button></div>
 </section>
 
-<section class="screen" id="add" hidden>
-  <header><button class="back">‹ Hủy</button><h1>Thêm mã</h1></header>
-  <form id="addForm">
-    <select id="market"></select>
-    <input id="symbol" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
-    <button class="on">Thêm</button>
-  </form>
+<section class="screen" id="search" hidden>
+  <header><h1>Tìm mã</h1></header>
+  <div class="chips" id="chips"></div>
+  <input id="q" type="search" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Nhập mã, ví dụ BTC">
+  <div id="results" class="scroll"></div>
 </section>
 
 <section class="screen" id="settings" hidden>
-  <header><button class="back">‹ Quay lại</button><h1>Cài đặt</h1></header>
+  <header><h1>Cài đặt</h1></header>
   <form id="keyForm">
+    <button type="button" id="theme"></button>
     <input id="key" type="password" placeholder="Khóa API Twelve Data" autocomplete="off">
-    <button class="on">Lưu</button>
-    <p>Cần cho cổ phiếu Mỹ và forex. Đăng ký tại <a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>. Khóa chỉ lưu trên máy này. Crypto và chứng khoán Việt Nam không cần khóa.</p>
+    <button class="on">Lưu khóa</button>
+    <p>Khóa cần cho cổ phiếu Mỹ và forex. Đăng ký tại <a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>. Khóa chỉ lưu trên máy này.</p>
+    <p>Xoay ngang điện thoại để xem biểu đồ rộng hơn. Chạm giữ biểu đồ để xem giá, chụm 2 ngón để phóng to.</p>
   </form>
 </section>
+</main>
+<nav><button data-go="home"><span>☆</span>Theo dõi</button><button data-go="detail"><span>📈</span>Biểu đồ</button><button data-go="search"><span>⌕</span>Tìm mã</button><button data-go="settings"><span>⚙︎</span>Cài đặt</button></nav>
 
 <script>
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e }
 const MARKETS = {
-  crypto:{title:'Crypto', ex:'BTCUSDT, PAXGUSDT (token vàng)', every:5},
-  vn:{title:'Việt Nam (giá: nghìn đồng)', ex:'FPT, VCB, VNINDEX', every:30},
-  us:{title:'Mỹ', ex:'AAPL, NVDA', every:60},
-  fx:{title:'Forex / Vàng', ex:'EUR/USD, XAU/USD', every:60}
+  crypto:{title:'Crypto', every:5},
+  vn:{title:'Việt Nam (giá: nghìn đồng)', short:'Việt Nam', every:30},
+  us:{title:'Mỹ', every:60},
+  fx:{title:'Forex / Vàng', every:60}
 };
+const TFS = {'1m':'1p','5m':'5p','15m':'15p','1h':'1g','4h':'4g','1d':'1N','1w':'1T'};
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch{ return d } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
 };
 let items = store.get('watch', [['crypto','BTCUSDT'],['crypto','ETHUSDT'],['crypto','PAXGUSDT'],['vn','FPT'],['vn','VCB'],['us','AAPL'],['fx','EUR/USD']]);
+const prefs = Object.assign({tf:'1d', type:'candle', light:false, ind:{ma20:true, vol:true}, last:null}, store.get('prefs', {}));
+const drawings = store.get('drawings', {});
+const save = () => store.set('prefs', prefs);
+const fmt = v => v.toLocaleString('en-US', {minimumFractionDigits: Math.abs(v) >= 10 ? 2 : 5, maximumFractionDigits: Math.abs(v) >= 10 ? 2 : 5});
 
-const fmt = v => v.toLocaleString('en-US', {minimumFractionDigits: v >= 10 ? 2 : 5, maximumFractionDigits: v >= 10 ? 2 : 5});
-
+// ---------- Dữ liệu ----------
 async function getJSON(url){
   const r = await fetch(url, {signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined});
   const j = await r.json().catch(() => null);
   if(!r.ok || !j) throw Error('Máy chủ báo lỗi ' + r.status + '. Hãy kiểm tra lại mã.');
   return j;
 }
-
-async function candles(market, symbol, tf, limit = 300){
+function group(list, keyOf){
+  const out = []; let key;
+  for(const c of list){
+    const k = keyOf(c.t), last = out.at(-1);
+    if(k !== key){ key = k; out.push({...c}) }
+    else { last.h = Math.max(last.h, c.h); last.l = Math.min(last.l, c.l); last.c = c.c; last.v += c.v }
+  }
+  return out;
+}
+async function candles(market, symbol, tf, limit = 500){
   const s = encodeURIComponent(symbol);
   let out = [];
   if(market === 'crypto'){
     const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${s}&interval=${tf}&limit=${limit}`);
     out = j.map(r => ({t:r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[5]}));
   } else if(market === 'vn'){
+    // 4 giờ và tuần được ghép từ nến nhỏ hơn
+    const [res, days] = {'1m':['1',7], '5m':['5',30], '15m':['15',45], '1h':['1H',85], '4h':['1H',85], '1d':['1D',800], '1w':['1D',1800]}[tf];
     const now = Math.floor(Date.now()/1000);
-    const days = {'15m':30, '1h':85, '1d':500}[tf];
-    const res = {'15m':'15', '1h':'1H', '1d':'1D'}[tf];
     const path = ['VNINDEX','VN30','HNXINDEX','UPCOMINDEX'].includes(symbol) ? 'index' : 'stock';
     const j = await getJSON(`https://services.entrade.com.vn/chart-api/v2/ohlcs/${path}?symbol=${s}&resolution=${res}&from=${now-days*86400}&to=${now}`);
-    out = (j.t || []).map((t,i) => ({t:t*1000, o:+j.o[i], h:+j.h[i], l:+j.l[i], c:+j.c[i], v:+j.v[i]})).slice(-limit);
+    out = (j.t || []).map((t,i) => ({t:t*1000, o:+j.o[i], h:+j.h[i], l:+j.l[i], c:+j.c[i], v:+j.v[i]}));
+    if(tf === '4h') out = group(out, t => Math.floor(t/144e5));
+    if(tf === '1w') out = group(out, t => Math.floor((t/864e5 + 3)/7));
+    out = out.slice(-limit);
   } else {
     const key = store.get('tdkey', '');
     if(!key) throw Error('Chưa có khóa API. Vào Cài đặt để nhập khóa Twelve Data.');
-    const iv = {'15m':'15min', '1h':'1h', '1d':'1day'}[tf];
+    const iv = {'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day','1w':'1week'}[tf];
     const j = await getJSON(`https://api.twelvedata.com/time_series?symbol=${s}&interval=${iv}&outputsize=${limit}&timezone=UTC&apikey=${encodeURIComponent(key)}`);
     if(!j.values) throw Error(j.message || 'Không có dữ liệu.');
-    out = j.values.reverse().map(x => ({t:Date.parse(x.datetime.replace(' ','T') + (x.datetime.length > 10 ? 'Z' : 'T00:00:00Z')), o:+x.open, h:+x.high, l:+x.low, c:+x.close, v:+(x.volume || 0)}));
+    out = j.values.reverse().map(x => ({t:Date.parse(x.datetime.length > 10 ? x.datetime.replace(' ','T') + 'Z' : x.datetime + 'T00:00:00Z'), o:+x.open, h:+x.high, l:+x.low, c:+x.close, v:+(x.volume || 0)}));
   }
   if(!out.length) throw Error('Không có dữ liệu cho mã ' + symbol);
   return out;
 }
 
-function show(id){
-  for(const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-  if(id !== 'detail') stop();
+// ---------- Chỉ báo ----------
+function sma(a, p){ let s = 0; return a.map((v,i) => { s += v; if(i >= p) s -= a[i-p]; return i >= p-1 ? s/p : null }) }
+function ema(a, p){
+  const k = 2/(p+1); let e = null, s = 0, n = 0;
+  return a.map(v => { if(v === null) return null; if(e === null){ s += v; if(++n === p) e = s/p } else e += (v - e)*k; return e });
 }
-function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e }
+function bollinger(a, p = 20, m = 2){
+  const mid = sma(a, p), up = [], lo = [];
+  mid.forEach((v,i) => { if(v === null){ up.push(null); lo.push(null); return } let q = 0; for(let j = i-p+1; j <= i; j++) q += (a[j]-v)**2; const d = Math.sqrt(q/p)*m; up.push(v+d); lo.push(v-d) });
+  return [up, mid, lo];
+}
+function rsi(a, p = 14){
+  let g = 0, l = 0;
+  return a.map((v,i) => {
+    if(!i) return null;
+    const d = v - a[i-1], up = Math.max(d,0), dn = Math.max(-d,0);
+    if(i <= p){ g += up/p; l += dn/p; if(i < p) return null } else { g = (g*(p-1)+up)/p; l = (l*(p-1)+dn)/p }
+    return l === 0 ? (g === 0 ? 50 : 100) : 100 - 100/(1 + g/l);
+  });
+}
+function macd(a){
+  const f = ema(a,12), s = ema(a,26), line = a.map((_,i) => s[i] === null ? null : f[i] - s[i]), sig = ema(line,9);
+  return [line, sig, line.map((v,i) => sig[i] === null ? null : v - sig[i])];
+}
 
-// Danh sách theo dõi (nhớ giá 60 giây để không vượt giới hạn gọi API)
+// ---------- Điều hướng ----------
+let screen = 'home';
+function show(id){
+  if(id === 'detail' && !cur){ const first = prefs.last || items[0]; if(!first) return show('search'); return openChart(first) }
+  const was = screen; screen = id;
+  for(const s of $$('.screen')) s.hidden = s.id !== id;
+  for(const b of $$('nav button')) b.classList.toggle('on', b.dataset.go === id);
+  if(id !== 'detail') stop(); else if(was !== 'detail') load(true);
+  if(id === 'home') renderList();
+  if(id === 'search') search();
+  if(id === 'settings') $('#key').value = store.get('tdkey','');
+}
+
+// ---------- Danh sách theo dõi ----------
 const cache = new Map();
 function renderList(force){
   const list = $('#list'); list.replaceChildren();
+  if(!items.length) list.append(el('p','','Chưa có mã nào. Vào Tìm mã để thêm.'));
   for(const [m, info] of Object.entries(MARKETS)){
-    const group = items.filter(x => x[0] === m);
-    if(!group.length) continue;
-    list.append(el('h2', '', info.title));
-    for(const item of group){
-      const row = el('div','row'), open = el('button','open'), q = el('span','quote','…'), del = el('button','del','Xóa');
-      open.append(el('b','',item[1]), q);
-      open.onclick = () => openChart(item);
+    const rows = items.filter(x => x[0] === m);
+    if(!rows.length) continue;
+    list.append(el('h2','',info.title));
+    for(const item of rows){
+      const row = el('div','row'), open = el('button','open'), q = el('span','quote','…'), del = el('button','del','✕');
+      del.setAttribute('aria-label','Xóa ' + item[1]);
+      open.append(el('b','',item[1]), q); open.onclick = () => openChart(item);
       del.onclick = () => { if(confirm('Xóa ' + item[1] + '?')){ items = items.filter(x => x !== item); store.set('watch', items); renderList() } };
-      row.append(open, del); list.append(row);
-      quote(item, q, force);
+      row.append(open, del); list.append(row); quote(item, q, force);
     }
   }
 }
 async function quote([m, s], node, force){
   const id = m + s; let c = cache.get(id);
   try{
-    if(force || !c || Date.now() - c.at > 60000){ c = {at:Date.now(), d:await candles(m, s, '1d', 2)}; cache.set(id, c) }
-    const last = c.d.at(-1), prev = c.d.at(-2);
+    if(force || !c || Date.now() - c.at > 60000){ c = {at:Date.now(), d:candles(m, s, '1d', 2)}; cache.set(id, c) }
+    const d = await c.d, last = d.at(-1), prev = d.at(-2);
     node.textContent = fmt(last.c);
     if(prev){ const p = (last.c/prev.c - 1)*100; node.append(el('small', p >= 0 ? 'up':'down', (p >= 0 ? '+':'') + p.toFixed(2) + '%')) }
-  }catch{ node.textContent = 'Lỗi tải'; node.classList.add('warn') }
+  }catch{ cache.delete(id); node.textContent = 'Lỗi tải'; node.classList.add('warn') }
 }
 
-// Biểu đồ
-const cv = $('#chart'), g = cv.getContext('2d');
-let cur, tf = '1d', data = [], count = 60, offset = 0, pick = null, timer, run = 0;
-const ma = {ma20:true, ma50:false};
+// ---------- Tìm mã ----------
+const POPULAR = {
+  crypto:'BTCUSDT ETHUSDT BNBUSDT SOLUSDT XRPUSDT ADAUSDT DOGEUSDT TRXUSDT LINKUSDT AVAXUSDT PAXGUSDT',
+  vn:'VNINDEX VN30 HNXINDEX FPT VCB HPG VIC VHM VNM MWG TCB MBB ACB BID CTG VPB SSI VND GAS MSN STB SAB PLX VJC POW GVR HDB SHB DGC REE',
+  us:'AAPL MSFT NVDA AMZN GOOGL META TSLA AMD NFLX SPY QQQ',
+  fx:'XAU/USD EUR/USD GBP/USD USD/JPY AUD/USD USD/CHF USD/CAD NZD/USD EUR/JPY'
+};
+let market = 'crypto', allCrypto = null, query = 0;
+for(const [k,v] of Object.entries(MARKETS)){ const b = el('button','',v.short || v.title); b.dataset.m = k; b.onclick = () => { market = k; $('#q').value = ''; search() }; $('#chips').append(b) }
+async function search(){
+  const mine = ++query, m = market, q = $('#q').value.trim().toUpperCase();
+  for(const b of $$('#chips button')) b.classList.toggle('on', b.dataset.m === m);
+  let found = POPULAR[m].split(' ').filter(s => s.includes(q));
+  renderResults(m, found, q);
+  if(!q) return;
+  try{
+    if(m === 'crypto'){
+      allCrypto ||= (await getJSON('https://data-api.binance.vision/api/v3/ticker/price')).map(x => x.symbol);
+      found = allCrypto.filter(s => s.includes(q)).sort((a,b) => (b.startsWith(q) - a.startsWith(q)) || (b.endsWith('USDT') - a.endsWith('USDT')));
+    } else if(m === 'us' || m === 'fx'){
+      const j = await getJSON('https://api.twelvedata.com/symbol_search?outputsize=60&symbol=' + encodeURIComponent(q));
+      const ok = (j.data || []).filter(x => m === 'fx' ? x.symbol.includes('/') : x.country === 'United States').map(x => x.symbol);
+      found = [...new Set([...found, ...ok])];
+    }
+  }catch{}
+  if(mine === query) renderResults(m, found, q);
+}
+function renderResults(m, found, q){
+  const box = $('#results'); box.replaceChildren();
+  const list = found.slice(0,40);
+  if(q && !list.includes(q)) list.push(q);
+  for(const s of list){
+    const has = () => items.some(x => x[0] === m && x[1] === s);
+    const row = el('div','row'), open = el('button','open'), add = el('button', has() ? 'on' : '', has() ? '✓' : '＋');
+    open.append(el('b','',s), el('small','', found.includes(s) ? '' : 'Mã tự nhập'));
+    open.onclick = () => openChart([m,s]);
+    add.setAttribute('aria-label','Theo dõi ' + s);
+    add.onclick = () => { if(has()) items = items.filter(x => !(x[0] === m && x[1] === s)); else items.push([m,s]); store.set('watch', items); add.className = has() ? 'on' : ''; add.textContent = has() ? '✓' : '＋' };
+    row.append(open, add); box.append(row);
+  }
+}
+let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(search, 350) };
+
+// ---------- Biểu đồ ----------
+const cv = $('#chart'), g = cv.getContext('2d'), AXIS = 62;
+let cur = null, data = [], calc = {}, count = 60, offset = 0, pick = null, timer, run = 0, view = null, tool = null, first = null;
+const key = () => cur[0] + ':' + cur[1];
 function stop(){ run++; clearTimeout(timer) }
-function openChart(item){ cur = item; $('#title').textContent = item[1]; show('detail'); load() }
-function load(){
-  stop(); data = []; offset = 0; count = 60; pick = null; $('#msg').textContent = 'Đang tải…';
-  for(const b of document.querySelectorAll('[data-tf]')) b.classList.toggle('on', b.dataset.tf === tf);
-  draw(); tick(run);
+function openChart(item){ cur = item; prefs.last = item; save(); $('#title').textContent = item[1]; if(screen === 'detail') load(true); else show('detail') }
+function load(reset){
+  stop(); if(reset){ data = []; offset = 0; count = 60 } pick = null; tool = null; first = null; view = null;
+  $('#msg').textContent = 'Đang tải…'; buttons(); draw(); tick(run);
 }
 async function tick(mine){
   try{
     if(!document.hidden){
-      const d = await candles(cur[0], cur[1], tf);
+      const d = await candles(cur[0], cur[1], prefs.tf);
       if(mine !== run) return;
       if(offset > 0 && data.length){ const last = data.at(-1).t; offset += d.filter(x => x.t > last).length }
-      data = d; $('#msg').textContent = ''; draw();
+      data = d; compute(); $('#msg').textContent = ''; hint(); draw();
     }
-  }catch(e){ if(mine !== run) return; $('#msg').textContent = e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'Không kết nối được nguồn dữ liệu.' : e.message }
+  }catch(e){ if(mine !== run) return; $('#msg').textContent = ['Failed to fetch','Load failed'].includes(e.message) ? 'Không kết nối được nguồn dữ liệu.' : e.message }
   timer = setTimeout(() => tick(mine), MARKETS[cur[0]].every*1000);
 }
-const AXIS = 64;
+function compute(){
+  const a = data.map(c => c.c);
+  calc = {ma20:sma(a,20), ma50:sma(a,50), ema20:ema(a,20), bb:bollinger(a), rsi:rsi(a), macd:macd(a)};
+}
+// Đổi giữa thời gian và vị trí nến, để hình vẽ đúng chỗ ở mọi khung giờ
+function indexOf(t){
+  const n = data.length; if(n < 2) return 0;
+  let lo = 0, hi = n - 1;
+  if(t <= data[0].t) hi = 1; else if(t >= data[n-1].t) lo = n - 2;
+  else while(hi - lo > 1){ const m = (lo+hi) >> 1; data[m].t <= t ? lo = m : hi = m }
+  return lo + (t - data[lo].t)/(data[lo+1].t - data[lo].t);
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const date = t => new Date(t).toLocaleString('vi-VN', ['1d','1w'].includes(prefs.tf) ? {day:'2-digit',month:'2-digit',year:'2-digit'} : {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+
 function draw(){
   const w = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1;
+  if(!w || !h) return;
   if(cv.width !== Math.round(w*r) || cv.height !== Math.round(h*r)){ cv.width = Math.round(w*r); cv.height = Math.round(h*r) }
-  g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h); $('#info').textContent = '';
+  g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h); $('#info').replaceChildren();
   if(!data.length) return;
+  const C = {up:css('--up'), down:css('--down'), line:css('--line'), mute:css('--mute'), acc:css('--acc'), text:css('--text')};
   const n = Math.min(count, data.length);
   offset = Math.max(0, Math.min(offset, data.length - n));
-  const start = data.length - n - Math.round(offset), part = data.slice(start, start + n);
-  const pw = w - AXIS, step = pw/n, volH = h*0.18, ph = h - volH - 24;
-  let lo = Math.min(...part.map(c => c.l)), hi = Math.max(...part.map(c => c.h));
-  const pad = (hi - lo)*0.08 || hi*0.001; lo -= pad; hi += pad;
-  const y = v => (hi - v)/(hi - lo)*ph, x = i => (i + 0.5)*step;
-  g.font = '11px -apple-system,sans-serif'; g.textBaseline = 'middle';
+  const start = data.length - n - Math.round(offset), part = data.slice(start, start+n), ind = prefs.ind;
+  const pw = w - AXIS, step = pw/n, bottom = h - 18;
+  const subs = ['rsi','macd'].filter(k => ind[k]);
+  const sh = Math.min(100, bottom*(subs.length > 1 ? 0.2 : 0.24)), ph = bottom - subs.length*sh;
+  const x = i => (i + 0.5)*step;
+  const slice = a => a.slice(start, start+n);
+  let vals = part.flatMap(c => prefs.type === 'candle' ? [c.l, c.h] : [c.c]);
+  if(ind.bb) vals = vals.concat([...slice(calc.bb[0]), ...slice(calc.bb[2])].filter(v => v !== null));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi-lo)*0.08 || hi*0.001 || 1; lo -= pad; hi += pad;
+  const y = v => (hi - v)/(hi - lo)*ph;
+  view = {start, n, step, lo, hi, ph};
+  g.font = '11px -apple-system,sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+
   for(let k = 0; k <= 4; k++){
-    const v = hi - (hi - lo)*k/4, yy = Math.max(6, y(v));
-    g.fillStyle = '#1f2530'; g.fillRect(0, y(v), pw, 1);
-    g.fillStyle = '#8b93a1'; g.fillText(fmt(v), pw + 4, yy);
+    const v = hi - (hi-lo)*k/4;
+    g.fillStyle = C.line; g.fillRect(0, y(v), pw, 1);
+    g.fillStyle = C.mute; g.fillText(fmt(v), pw+4, Math.max(6, Math.min(ph-6, y(v))));
   }
-  const maxV = Math.max(...part.map(c => c.v)) || 1;
-  part.forEach((c,i) => {
-    const col = c.c >= c.o ? '#26a69a' : '#ef5350', bw = Math.max(1, step*0.7);
-    g.fillStyle = col; g.fillRect(x(i) - 0.5, y(c.h), 1, y(c.l) - y(c.h));
-    g.fillRect(x(i) - bw/2, y(Math.max(c.o,c.c)), bw, Math.max(1, Math.abs(y(c.o) - y(c.c))));
-    g.globalAlpha = 0.45; const vh = c.v/maxV*volH; g.fillRect(x(i) - bw/2, ph + volH - vh + 4, bw, vh); g.globalAlpha = 1;
-  });
-  g.save(); g.beginPath(); g.rect(0,0,pw,ph); g.clip();
-  for(const [name, period, col] of [['ma20',20,'#ff9800'],['ma50',50,'#42a5f5']]){
-    $('#' + name).classList.toggle('on', ma[name]);
-    if(!ma[name]) continue;
-    g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); let started = false, sum = 0;
-    for(let i = 0; i < start + n; i++){
-      sum += data[i].c; if(i >= period) sum -= data[i-period].c;
-      if(i < period - 1 || i < start - 1) continue;
-      const px = x(i - start), py = y(sum/period);
-      started ? g.lineTo(px,py) : g.moveTo(px,py); started = true;
-    }
+  const path = (arr, yy, color, width = 1.4) => {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath(); let on = false;
+    for(let i = -1; i <= n; i++){ const v = arr[start+i]; if(v === null || v === undefined) continue; on ? g.lineTo(x(i), yy(v)) : g.moveTo(x(i), yy(v)); on = true }
     g.stroke();
+  };
+  const clip = (top, height, fn) => { g.save(); g.beginPath(); g.rect(0, top, pw, height); g.clip(); fn(); g.restore() };
+
+  clip(0, ph, () => {
+    if(ind.vol){
+      const max = Math.max(...part.map(c => c.v)) || 1;
+      g.globalAlpha = 0.3;
+      part.forEach((c,i) => { g.fillStyle = c.c >= c.o ? C.up : C.down; const vh = c.v/max*ph*0.18; g.fillRect(x(i) - step*0.35, ph - vh, Math.max(1, step*0.7), vh) });
+      g.globalAlpha = 1;
+    }
+    if(prefs.type === 'candle') part.forEach((c,i) => {
+      const bw = Math.max(1, step*0.7); g.fillStyle = c.c >= c.o ? C.up : C.down;
+      g.fillRect(x(i)-0.5, y(c.h), 1, y(c.l)-y(c.h));
+      g.fillRect(x(i)-bw/2, y(Math.max(c.o,c.c)), bw, Math.max(1, Math.abs(y(c.o)-y(c.c))));
+    });
+    else {
+      if(prefs.type === 'area'){
+        g.beginPath(); g.moveTo(x(0), ph); part.forEach((c,i) => g.lineTo(x(i), y(c.c))); g.lineTo(x(n-1), ph); g.closePath();
+        g.globalAlpha = 0.18; g.fillStyle = C.acc; g.fill(); g.globalAlpha = 1;
+      }
+      path(data.map(c => c.c), y, C.acc, 2);
+    }
+    if(ind.bb) calc.bb.forEach((a,i) => path(a, y, i === 1 ? '#8e7cc3' : '#7e57c2', 1));
+    if(ind.ma20) path(calc.ma20, y, '#ff9800');
+    if(ind.ma50) path(calc.ma50, y, '#42a5f5');
+    if(ind.ema20) path(calc.ema20, y, '#e040fb');
+    // Hình vẽ của người dùng
+    g.strokeStyle = '#f5b700'; g.fillStyle = '#f5b700'; g.lineWidth = 2;
+    for(const d of drawings[key()] || []){
+      g.beginPath();
+      if(d.type === 'hline'){ g.moveTo(0, y(d.p)); g.lineTo(pw, y(d.p)); g.stroke(); g.fillText(fmt(d.p), 4, y(d.p)-8) }
+      else { g.moveTo(x(indexOf(d.a.t)-start), y(d.a.p)); g.lineTo(x(indexOf(d.b.t)-start), y(d.b.p)); g.stroke() }
+    }
+    if(first){ g.beginPath(); g.arc(x(indexOf(first.t)-start), y(first.p), 5, 0, 7); g.fill() }
+  });
+  const lastC = data.at(-1), ly = y(lastC.c);
+  if(ly >= 0 && ly <= ph){
+    const col = lastC.c >= lastC.o ? C.up : C.down;
+    g.strokeStyle = col; g.lineWidth = 1; g.setLineDash([3,3]); g.beginPath(); g.moveTo(0,ly); g.lineTo(pw,ly); g.stroke(); g.setLineDash([]);
+    g.fillStyle = col; g.fillRect(pw, ly-8, AXIS, 16); g.fillStyle = '#fff'; g.fillText(fmt(lastC.c), pw+4, ly);
   }
-  g.restore();
-  const date = t => new Date(t).toLocaleString('vi-VN', tf === '1d' ? {day:'2-digit',month:'2-digit',year:'2-digit'} : {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  g.fillStyle = '#8b93a1';
-  g.textAlign = 'left'; g.fillText(date(part[0].t), 0, h - 8);
-  g.textAlign = 'right'; g.fillText(date(part.at(-1).t), pw, h - 8); g.textAlign = 'left';
-  const i = pick === null ? n - 1 : Math.max(0, Math.min(n - 1, pick)), c = part[i];
-  if(pick !== null){ g.fillStyle = '#8b93a1'; g.fillRect(x(i), 0, 1, ph + volH); g.fillRect(0, y(c.c), pw, 1) }
-  const info = $('#info');
-  info.append(el('div','',date(c.t)), el('div', c.c >= c.o ? 'up':'down', `O ${fmt(c.o)}  H ${fmt(c.h)}  L ${fmt(c.l)}  C ${fmt(c.c)}`));
+
+  const i = pick === null ? n-1 : Math.max(0, Math.min(n-1, pick)), idx = start+i, c = part[i];
+  const num = v => v === null ? '–' : v.toFixed(Math.abs(v) >= 1 ? 2 : 5);
+  subs.forEach((name, s) => {
+    const top = ph + s*sh;
+    g.fillStyle = C.line; g.fillRect(0, top, w, 1);
+    if(name === 'rsi'){
+      const yy = v => top + 4 + (100-v)/100*(sh-8);
+      for(const v of [30,70]){ g.fillStyle = C.line; g.fillRect(0, yy(v), pw, 1); g.fillStyle = C.mute; g.fillText(v, pw+4, yy(v)) }
+      clip(top, sh, () => path(calc.rsi, yy, '#ab47bc'));
+      g.fillStyle = C.text; g.fillText('RSI 14: ' + num(calc.rsi[idx]), 4, top+10);
+    } else {
+      const [line, sig, hist] = calc.macd;
+      const max = Math.max(...[line,sig,hist].flatMap(a => slice(a).map(v => Math.abs(v || 0)))) || 1;
+      const yy = v => top + sh/2 - v/max*(sh/2 - 4);
+      clip(top, sh, () => {
+        slice(hist).forEach((v,k) => { if(v === null) return; g.globalAlpha = 0.5; g.fillStyle = v >= 0 ? C.up : C.down; g.fillRect(x(k)-step*0.35, Math.min(yy(v),yy(0)), Math.max(1,step*0.7), Math.abs(yy(v)-yy(0))); g.globalAlpha = 1 });
+        path(line, yy, '#2196f3'); path(sig, yy, '#ff9800');
+      });
+      g.fillStyle = C.text; g.fillText(`MACD ${num(line[idx])}  Tín hiệu ${num(sig[idx])}`, 4, top+10);
+    }
+  });
+  g.fillStyle = C.mute; g.fillText(date(part[0].t), 0, h-8);
+  g.textAlign = 'right'; g.fillText(date(part.at(-1).t), pw, h-8); g.textAlign = 'left';
+  if(pick !== null){ g.fillStyle = C.mute; g.fillRect(x(i), 0, 1, bottom); g.fillRect(0, y(c.c), pw, 1) }
+  $('#info').append(el('div','',date(c.t)), el('div', c.c >= c.o ? 'up':'down', `O ${fmt(c.o)}  H ${fmt(c.h)}  L ${fmt(c.l)}  C ${fmt(c.c)}`));
 }
 
-// Cử chỉ: kéo 1 ngón, chụm 2 ngón, giữ để xem giá
-const pts = new Map(); let g0, hold, holding = false;
-function begin(){
-  const p = [...pts.values()];
-  g0 = p.length > 1 ? {dist:Math.abs(p[0].x - p[1].x) || 1, count:Math.min(count, data.length)} : p.length ? {x:p[0].x, offset} : null;
+// ---------- Nút trên biểu đồ ----------
+for(const [k,v] of Object.entries(TFS)){ const b = el('button','',v); b.dataset.tf = k; b.onclick = () => { prefs.tf = k; save(); load(true) }; $('#tfs').append(b) }
+for(const [k,v] of [['ma20','MA20'],['ma50','MA50'],['ema20','EMA20'],['bb','Bollinger'],['vol','Khối lượng'],['rsi','RSI'],['macd','MACD']]){
+  const b = el('button','',v); b.dataset.ind = k; b.onclick = () => { prefs.ind[k] = !prefs.ind[k]; save(); buttons(); draw() }; $('#inds').append(b);
 }
+function buttons(){
+  for(const b of $$('[data-tf]')) b.classList.toggle('on', b.dataset.tf === prefs.tf);
+  for(const b of $$('[data-ind]')) b.classList.toggle('on', !!prefs.ind[b.dataset.ind]);
+  for(const b of $$('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool);
+  $('#type').value = prefs.type;
+}
+function hint(){ if(tool) $('#msg').textContent = tool === 'hline' ? 'Chạm vào mức giá cần kẻ.' : first ? 'Chạm điểm thứ hai.' : 'Chạm điểm thứ nhất.' }
+for(const b of $$('[data-tool]')) b.onclick = () => { tool = tool === b.dataset.tool ? null : b.dataset.tool; first = null; $('#msg').textContent = ''; hint(); buttons(); draw() };
+const saveDrawings = () => store.set('drawings', drawings);
+$('#undo').onclick = () => { if(first) first = null; else if(cur) (drawings[key()] || []).pop(); saveDrawings(); hint(); draw() };
+$('#clear').onclick = () => { if(cur && (drawings[key()] || []).length && confirm('Xóa hết hình vẽ của ' + cur[1] + '?')){ delete drawings[key()]; saveDrawings(); draw() } };
+function place(px, py){
+  if(!view || px > view.step*view.n || py > view.ph || data.length < 2) return;
+  const i = Math.max(0, Math.min(data.length-1, view.start + Math.floor(px/view.step)));
+  const point = {t:data[i].t, p:view.hi - py/view.ph*(view.hi-view.lo)};
+  const list = drawings[key()] ||= [];
+  if(tool === 'hline') list.push({type:'hline', p:point.p});
+  else if(!first){ first = point; hint(); draw(); return }
+  else { if(point.t === first.t) return; list.push({type:'trend', a:first, b:point}) }
+  tool = null; first = null; $('#msg').textContent = ''; saveDrawings(); buttons(); draw();
+}
+$('#type').onchange = e => { prefs.type = e.target.value; save(); draw() };
+
+// ---------- Cử chỉ ----------
+const pts = new Map(); let g0, hold, holding = false, tap = null;
+const stepW = () => (cv.clientWidth - AXIS)/Math.max(1, Math.min(count, data.length));
+const at = px => Math.floor(px/stepW());
+function begin(){ const p = [...pts.values()]; g0 = p.length > 1 ? {dist:Math.abs(p[0].x-p[1].x) || 1, count:Math.min(count, data.length || count)} : p.length ? {x:p[0].x, offset} : null }
 cv.onpointerdown = e => {
   cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.offsetX}); begin(); clearTimeout(hold); holding = false; pick = null;
-  if(pts.size === 1){ const px = e.offsetX; hold = setTimeout(() => { holding = true; pick = at(px); draw() }, 350) }
+  tap = pts.size === 1 ? {x:e.offsetX, y:e.offsetY} : null;
+  if(tap && !tool){ const px = e.offsetX; hold = setTimeout(() => { holding = true; pick = at(px); draw() }, 350) }
   draw();
 };
-const at = px => Math.floor(px/((cv.clientWidth - AXIS)/Math.min(count, data.length)));
 cv.onpointermove = e => {
   if(!pts.has(e.pointerId) || !data.length) return;
   pts.set(e.pointerId, {x:e.offsetX}); const p = [...pts.values()];
-  if(p.length > 1){ clearTimeout(hold); count = Math.round(Math.max(20, Math.min(150, g0.count*g0.dist/(Math.abs(p[0].x - p[1].x) || 1)))) }
+  if(tap && Math.hypot(e.offsetX-tap.x, e.offsetY-tap.y) > 8){ tap = null; clearTimeout(hold) }
+  if(p.length > 1){ clearTimeout(hold); count = Math.round(Math.max(20, Math.min(200, g0.count*g0.dist/(Math.abs(p[0].x-p[1].x) || 1)))) }
   else if(holding) pick = at(e.offsetX);
-  else { const dx = e.offsetX - g0.x; if(Math.abs(dx) > 6) clearTimeout(hold); offset = Math.round(g0.offset + dx/((cv.clientWidth - AXIS)/Math.min(count, data.length))) }
+  else if(!tap) offset = Math.round(g0.offset + (e.offsetX-g0.x)/stepW());
   draw();
 };
-cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); clearTimeout(hold); holding = false; pick = null; begin(); draw() };
+function end(e, ok){
+  pts.delete(e.pointerId); clearTimeout(hold);
+  const t = tap; tap = null; holding = false; pick = null; begin();
+  if(ok && t && tool) place(t.x, t.y); else draw();
+}
+cv.onpointerup = e => end(e, true); cv.onpointercancel = e => end(e, false);
 
-$('#tfs').onclick = e => {
-  const b = e.target.closest('button'); if(!b) return;
-  if(b.dataset.tf){ tf = b.dataset.tf; load() } else { ma[b.id] = !ma[b.id]; b.classList.toggle('on', ma[b.id]); draw() }
-};
-for(const b of document.querySelectorAll('.back')) b.onclick = () => { show('home'); renderList() };
+// ---------- Khởi động ----------
+function theme(){
+  document.documentElement.classList.toggle('light', prefs.light);
+  $('meta[name=theme-color]').content = prefs.light ? '#ffffff' : '#0e1117';
+  $('#theme').textContent = prefs.light ? 'Giao diện: Sáng (chạm để đổi)' : 'Giao diện: Tối (chạm để đổi)';
+}
+$('#theme').onclick = () => { prefs.light = !prefs.light; save(); theme() };
+for(const b of $$('nav button')) b.onclick = () => show(b.dataset.go);
+$('#back').onclick = () => show('home');
 $('#reload').onclick = () => renderList(true);
-$('#plus').onclick = () => { $('#symbol').value = ''; show('add') };
-$('#gear').onclick = () => { $('#key').value = store.get('tdkey',''); show('settings') };
-for(const [k,v] of Object.entries(MARKETS)) $('#market').add(new Option(v.title, k));
-const hint = () => $('#symbol').placeholder = 'Ví dụ: ' + MARKETS[$('#market').value].ex;
-$('#market').onchange = hint; hint();
-$('#addForm').onsubmit = e => {
-  e.preventDefault(); const m = $('#market').value, s = $('#symbol').value.trim().toUpperCase();
-  if(s && !items.some(x => x[0] === m && x[1] === s)){ items.push([m,s]); store.set('watch', items) }
-  show('home'); renderList();
-};
-$('#keyForm').onsubmit = e => { e.preventDefault(); store.set('tdkey', $('#key').value.trim()); cache.clear(); show('home'); renderList(true) };
-addEventListener('resize', () => { if(!$('#detail').hidden) draw() });
-renderList();
+$('#keyForm').onsubmit = e => { e.preventDefault(); store.set('tdkey', $('#key').value.trim()); cache.clear(); show('home') };
+new ResizeObserver(() => { if(screen === 'detail') draw() }).observe(cv);
+theme(); show('home');
 </script>
 </body>
 </html>
