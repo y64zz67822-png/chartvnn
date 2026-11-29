@@ -41,6 +41,7 @@ nav button.on{background:none;color:var(--acc)}
 #chart{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #auto{position:absolute;right:0;bottom:22px;min-height:30px;font-size:12px;padding:0 8px;opacity:.9}
 #msg{font-size:13px;min-height:18px}
+#colors{display:flex;gap:6px;flex-shrink:0}#colors button{width:34px;padding:0;border:3px solid transparent}#colors button.sel{border-color:var(--text)}
 .chips{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;flex-shrink:0}.chips button{flex-shrink:0;font-size:14px}
 #q{width:100%;margin-bottom:8px;flex-shrink:0}
 form{display:flex;flex-direction:column;gap:12px;margin-top:8px}
@@ -67,7 +68,8 @@ p{font-size:13px;color:var(--mute);line-height:1.5}a{color:var(--acc)}
   <div id="info"></div>
   <div id="wrap"><canvas id="chart"></canvas><button id="auto" class="on" hidden>Tự động</button></div>
   <div id="msg" class="warn"></div>
-  <div class="bar" id="tools"><button data-tool="trend">╱ Xu hướng</button><button data-tool="hline">― Đường ngang</button><button id="undo">↶ Hoàn tác</button><button id="clear">Xóa hình vẽ</button></div>
+  <div class="bar" id="tools"><button data-tool="trend">╱ Xu hướng</button><button data-tool="ray">↗ Tia</button><button data-tool="hline">― Ngang</button><button data-tool="vline">│ Dọc</button><button data-tool="rect">▭ Chữ nhật</button><button data-tool="fib">≡ Fibonacci</button><button id="undo">↶ Hoàn tác</button><button id="clear">Xóa tất cả</button></div>
+  <div class="bar" id="editbar" hidden><button id="dDel">🗑 Xóa</button><span id="colors"></span><button id="dWidth"></button><button id="dDash"></button><button id="dLock"></button><button id="dCopy">Nhân bản</button><button id="dDone">Xong</button></div>
 </section>
 
 <section class="screen" id="search" hidden>
@@ -84,7 +86,7 @@ p{font-size:13px;color:var(--mute);line-height:1.5}a{color:var(--acc)}
     <input id="key" type="password" placeholder="Khóa API Twelve Data" autocomplete="off">
     <button class="on">Lưu khóa</button>
     <p>Khóa cần cho cổ phiếu Mỹ và forex. Đăng ký tại <a href="https://twelvedata.com/register" target="_blank" rel="noopener">twelvedata.com</a>. Khóa chỉ lưu trên máy này.</p>
-    <p>Xoay ngang điện thoại để xem biểu đồ rộng hơn. Chụm 2 ngón để zoom. Kéo thang giá (bên phải) lên xuống để co giãn giá, kéo thang ngày (bên dưới) sang ngang để co giãn thời gian. Chạm đúp để về mặc định. Chạm giữ để xem giá.</p>
+    <p>Xoay ngang điện thoại để xem biểu đồ rộng hơn. Chụm 2 ngón để zoom. Kéo thang giá (bên phải) lên xuống để co giãn giá, kéo thang ngày (bên dưới) sang ngang để co giãn thời gian. Chạm đúp để về mặc định. Chạm giữ để xem giá. Chạm vào hình vẽ để chọn, rồi kéo chấm tròn để chỉnh hoặc kéo thân hình để di chuyển.</p>
   </form>
 </section>
 </main>
@@ -265,12 +267,12 @@ let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(
 
 // ---------- Biểu đồ ----------
 const cv = $('#chart'), g = cv.getContext('2d'), AXIS = 62;
-let cur = null, data = [], calc = {}, count = 60, offset = -3, pick = null, manual = null, glide = 0, timer, run = 0, view = null, tool = null, first = null;
+let cur = null, data = [], calc = {}, count = 60, offset = -3, pick = null, manual = null, preview = null, sel = null, glide = 0, timer, run = 0, view = null, tool = null, first = null;
 const key = () => cur[0] + ':' + cur[1];
 function stop(){ run++; clearTimeout(timer); cancelAnimationFrame(glide) }
 function openChart(item){ cur = item; prefs.last = item; save(); $('#title').textContent = item[1]; if(screen === 'detail') load(true); else show('detail') }
 function load(reset){
-  stop(); if(reset){ data = []; offset = -3; count = 60; manual = null; $('#auto').hidden = true } pick = null; tool = null; first = null; view = null;
+  stop(); if(reset){ data = []; offset = -3; count = 60; manual = null; $('#auto').hidden = true } pick = null; tool = null; first = null; preview = null; sel = null; view = null;
   $('#msg').textContent = 'Đang tải…'; buttons(); draw(); tick(run);
 }
 async function tick(mine){
@@ -359,14 +361,7 @@ function draw(){
     if(ind.ma20) path(calc.ma20, y, '#ff9800');
     if(ind.ma50) path(calc.ma50, y, '#42a5f5');
     if(ind.ema20) path(calc.ema20, y, '#e040fb');
-    // Hình vẽ của người dùng
-    g.strokeStyle = '#f5b700'; g.fillStyle = '#f5b700'; g.lineWidth = 2;
-    for(const d of drawings[key()] || []){
-      g.beginPath();
-      if(d.type === 'hline'){ g.moveTo(0, y(d.p)); g.lineTo(pw, y(d.p)); g.stroke(); g.fillText(fmt(d.p), 4, y(d.p)-8) }
-      else { g.moveTo(x(indexOf(d.a.t)-start), y(d.a.p)); g.lineTo(x(indexOf(d.b.t)-start), y(d.b.p)); g.stroke() }
-    }
-    if(first){ g.beginPath(); g.arc(x(indexOf(first.t)-start), y(first.p), 5, 0, 7); g.fill() }
+    paintDrawings(x, y, pw, ph, start);
   });
   const lastC = data.at(-1), ly = y(lastC.c);
   if(ly >= 0 && ly <= ph){
@@ -411,23 +406,122 @@ function buttons(){
   for(const b of $$('[data-tf]')) b.classList.toggle('on', b.dataset.tf === prefs.tf);
   for(const b of $$('[data-ind]')) b.classList.toggle('on', !!prefs.ind[b.dataset.ind]);
   for(const b of $$('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool);
-  $('#type').value = prefs.type;
+  $('#type').value = prefs.type; editbar();
 }
-function hint(){ if(tool) $('#msg').textContent = tool === 'hline' ? 'Chạm vào mức giá cần kẻ.' : first ? 'Chạm điểm thứ hai.' : 'Chạm điểm thứ nhất.' }
-for(const b of $$('[data-tool]')) b.onclick = () => { tool = tool === b.dataset.tool ? null : b.dataset.tool; first = null; $('#msg').textContent = ''; hint(); buttons(); draw() };
+
+// ---------- Hình vẽ ----------
+const COLORS = ['#f5b700','#2962ff','#26a69a','#ef5350','#ab47bc','#8b93a1'];
+const FIB = [0,0.236,0.382,0.5,0.618,0.786,1];
+const ONE = ['hline','vline'];
+const history = {};
+const shapes = () => (cur && drawings[key()]) || [];
 const saveDrawings = () => store.set('drawings', drawings);
-$('#undo').onclick = () => { if(first) first = null; else if(cur) (drawings[key()] || []).pop(); saveDrawings(); hint(); draw() };
-$('#clear').onclick = () => { if(cur && (drawings[key()] || []).length && confirm('Xóa hết hình vẽ của ' + cur[1] + '?')){ delete drawings[key()]; saveDrawings(); draw() } };
-function place(px, py){
-  if(!view || px > view.pw || py > view.ph || data.length < 2) return;
-  const i = Math.max(0, Math.min(data.length-1, view.start + at(px)));
-  const point = {t:data[i].t, p:view.hi - py/view.ph*(view.hi-view.lo)};
-  const list = drawings[key()] ||= [];
-  if(tool === 'hline') list.push({type:'hline', p:point.p});
-  else if(!first){ first = point; hint(); draw(); return }
-  else { if(point.t === first.t) return; list.push({type:'trend', a:first, b:point}) }
-  tool = null; first = null; $('#msg').textContent = ''; saveDrawings(); buttons(); draw();
+const snapshot = () => JSON.stringify(shapes());
+function remember(before = snapshot()){ (history[key()] ||= []).push(before); if(history[key()].length > 50) history[key()].shift() }
+function hint(){ if(tool) $('#msg').textContent = ONE.includes(tool) ? 'Kéo để ngắm, thả tay để đặt đường.' : first ? 'Chọn điểm thứ hai: kéo rồi thả tay.' : 'Chọn điểm thứ nhất: kéo rồi thả tay.' }
+// Toạ độ: hình lưu theo (thời gian, giá) nên đúng chỗ khi zoom hoặc đổi khung giờ
+function timeAt(i){
+  const n = data.length;
+  if(i <= 0) return data[0].t + i*(data[1].t - data[0].t);
+  if(i >= n-1) return data[n-1].t + (i-n+1)*(data[n-1].t - data[n-2].t);
+  return data[i].t;
 }
+const priceAt = py => view.hi - py/view.ph*(view.hi - view.lo);
+const pointAt = (px, py) => ({t:timeAt(view.start + at(px)), p:priceAt(py)});
+const sx = t => (indexOf(t) - view.start + view.shift + 0.5)*view.step;
+const sy = p => (view.hi - p)/(view.hi - view.lo)*view.ph;
+function handles(d){
+  if(d.type === 'hline') return [{x:view.pw/2, y:sy(d.p), set:q => d.p = q.p}];
+  if(d.type === 'vline') return [{x:sx(d.a.t), y:view.ph/2, set:q => d.a.t = q.t}];
+  const h = (tk, pk) => ({x:sx(d[tk].t), y:sy(d[pk].p), set:q => { d[tk].t = q.t; d[pk].p = q.p }});
+  return d.type === 'rect' ? [h('a','a'), h('b','b'), h('a','b'), h('b','a')] : [h('a','a'), h('b','b')];
+}
+function segDist(px, py, x1, y1, x2, y2, ray){
+  const dx = x2-x1, dy = y2-y1; let k = ((px-x1)*dx + (py-y1)*dy)/(dx*dx + dy*dy || 1);
+  k = Math.max(0, ray ? k : Math.min(1, k));
+  return Math.hypot(px-x1-k*dx, py-y1-k*dy);
+}
+function hits(d, px, py){
+  const R = 16;
+  if(d.type === 'hline') return Math.abs(py - sy(d.p)) < R;
+  if(d.type === 'vline') return Math.abs(px - sx(d.a.t)) < R;
+  const x1 = sx(d.a.t), y1 = sy(d.a.p), x2 = sx(d.b.t), y2 = sy(d.b.p);
+  if(d.type === 'rect') return px > Math.min(x1,x2)-R && px < Math.max(x1,x2)+R && py > Math.min(y1,y2)-R && py < Math.max(y1,y2)+R;
+  if(d.type === 'fib' && px > Math.min(x1,x2)-R && FIB.some(f => Math.abs(py - sy(d.b.p + (d.a.p - d.b.p)*f)) < 10)) return true;
+  return segDist(px, py, x1, y1, x2, y2, d.type === 'ray') < R;
+}
+const findShape = (px, py) => [...shapes()].reverse().find(d => hits(d, px, py));
+function paintDrawings(x, y, pw, ph, start){
+  const X = t => x(indexOf(t) - start);
+  const all = preview ? [...shapes(), preview] : shapes();
+  for(const d of all){
+    const color = d.color || COLORS[0];
+    g.strokeStyle = g.fillStyle = color; g.lineWidth = d.width || 2; g.setLineDash(d.dash ? [7,5] : []);
+    const line = (x1,y1,x2,y2) => { g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke() };
+    if(d.type === 'hline'){ line(0, y(d.p), pw, y(d.p)); g.fillText(fmt(d.p), 4, y(d.p)-8) }
+    else if(d.type === 'vline') line(X(d.a.t), 0, X(d.a.t), ph);
+    else {
+      const x1 = X(d.a.t), y1 = y(d.a.p), x2 = X(d.b.t), y2 = y(d.b.p);
+      if(d.type === 'rect'){ g.globalAlpha = 0.15; g.fillRect(x1, y1, x2-x1, y2-y1); g.globalAlpha = 1; g.strokeRect(x1, y1, x2-x1, y2-y1) }
+      else if(d.type === 'ray'){ const far = x1 === x2 && y1 === y2 ? 1 : 1e4/Math.hypot(x2-x1, y2-y1); line(x1, y1, x1+(x2-x1)*far, y1+(y2-y1)*far) }
+      else if(d.type === 'fib'){
+        for(const f of FIB){ const p = d.b.p + (d.a.p - d.b.p)*f; line(Math.min(x1,x2), y(p), pw, y(p)); g.fillText(`${f}  (${fmt(p)})`, Math.max(2, Math.min(x1,x2)+2), y(p)-7) }
+        g.globalAlpha = 0.5; line(x1,y1,x2,y2); g.globalAlpha = 1;
+      } else line(x1,y1,x2,y2);
+    }
+    g.setLineDash([]);
+  }
+  const dot = (px, py) => { g.beginPath(); g.arc(px, py, 6, 0, 7); g.fillStyle = css('--bg'); g.fill(); g.strokeStyle = '#2962ff'; g.lineWidth = 2; g.stroke() };
+  if(sel && view) for(const h of handles(sel)) dot(h.x, h.y);
+  if(first) dot(X(first.t), y(first.p));
+  if(preview && preview.cross){ g.fillStyle = css('--mute'); g.fillRect(preview.cross.x, 0, 1, ph); g.fillRect(0, preview.cross.y, pw, 1) }
+}
+function shapeAt(q){
+  if(tool === 'hline') return {type:'hline', p:q.p};
+  if(tool === 'vline') return {type:'vline', a:q};
+  return {type:tool, a:{...(first || q)}, b:q};
+}
+function aim(px, py){
+  if(!view || data.length < 2) return;
+  px = Math.max(0, Math.min(view.pw, px)); py = Math.max(0, Math.min(view.ph, py));
+  preview = {...shapeAt(pointAt(px, py)), cross:{x:px, y:py}};
+}
+function commit(){
+  if(!preview) return;
+  const {cross, ...d} = preview; preview = null;
+  if(!ONE.includes(tool)){
+    if(!first){ first = d.b; hint(); return }
+    if(d.a.t === d.b.t && Math.abs(sy(d.a.p) - sy(d.b.p)) < 4) return hint();
+  }
+  remember(); (drawings[key()] ||= []).push(d); saveDrawings();
+  tool = null; first = null; sel = d; $('#msg').textContent = ''; buttons();
+}
+function editbar(){
+  const opening = sel && $('#editbar').hidden;
+  $('#editbar').hidden = !sel; $('#tools').hidden = !!sel;
+  if(opening) $('#editbar').scrollLeft = 0;
+  if(!sel) return;
+  for(const b of $$('#colors button')) b.classList.toggle('sel', b.dataset.c === (sel.color || COLORS[0]));
+  $('#dWidth').textContent = 'Nét ' + (sel.width || 2);
+  $('#dDash').textContent = sel.dash ? 'Nét đứt' : 'Nét liền';
+  $('#dLock').textContent = sel.lock ? '🔒 Đã khóa' : '🔓 Khóa';
+}
+function change(fn){ if(!sel) return; remember(); fn(sel); saveDrawings(); editbar(); draw() }
+for(const c of COLORS){ const b = el('button'); b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label','Màu ' + c); b.onclick = () => change(d => d.color = c); $('#colors').append(b) }
+$('#dWidth').onclick = () => change(d => d.width = (d.width || 2) % 4 + 1);
+$('#dDash').onclick = () => change(d => d.dash = !d.dash);
+$('#dLock').onclick = () => change(d => d.lock = !d.lock);
+$('#dDel').onclick = () => { if(!sel) return; remember(); drawings[key()] = shapes().filter(d => d !== sel); sel = null; saveDrawings(); editbar(); draw() };
+$('#dCopy').onclick = () => { if(!sel) return; remember(); const d = JSON.parse(JSON.stringify(sel)), move = (view.hi - view.lo)*0.05; d.lock = false; if(d.type === 'hline') d.p -= move; else if(d.type === 'vline') d.a.t = timeAt(Math.round(indexOf(d.a.t)) + 3); else { d.a.p -= move; d.b.p -= move } drawings[key()].push(d); sel = d; saveDrawings(); editbar(); draw() };
+$('#dDone').onclick = () => { sel = null; editbar(); draw() };
+for(const b of $$('[data-tool]')) b.onclick = () => { tool = tool === b.dataset.tool ? null : b.dataset.tool; first = null; preview = null; sel = null; $('#msg').textContent = ''; hint(); buttons(); draw() };
+$('#undo').onclick = () => {
+  if(!cur) return;
+  if(first){ first = null; hint() }
+  else { const h = history[key()]; if(h && h.length){ drawings[key()] = JSON.parse(h.pop()); saveDrawings() } }
+  sel = null; editbar(); draw();
+};
+$('#clear').onclick = () => { if(shapes().length && confirm('Xóa hết hình vẽ của ' + cur[1] + '?')){ remember(); delete drawings[key()]; saveDrawings(); sel = null; editbar(); draw() } };
 $('#type').onchange = e => { prefs.type = e.target.value; save(); draw() };
 
 // ---------- Cử chỉ ----------
@@ -449,14 +543,26 @@ function begin(){
     g0 = {mode:'pinch', dist:Math.max(20, Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y)), count, anchor:data.length - offset - count + mid/plotW()*count};
   } else {
     const {x, y} = p[0];
-    const mode = x > plotW() && y < view.ph ? 'price' : y > view.bottom ? 'time' : 'pan';
-    g0 = {mode, x, y, offset, count, lo:manual ? manual.lo : view.lo, hi:manual ? manual.hi : view.hi, ph:view.ph, inPrice:y < view.ph};
+    const inPlot = x <= plotW() && y < view.ph;
+    let mode = x > plotW() && y < view.ph ? 'price' : y > view.bottom ? 'time' : 'pan', grab = null;
+    if(inPlot && tool) mode = 'draw';
+    else if(inPlot && sel && !sel.lock){
+      const h = handles(sel).find(h => Math.hypot(h.x-x, h.y-y) < 22);
+      if(h){ mode = 'handle'; grab = h } else if(hits(sel, x, y)) mode = 'move';
+    }
+    g0 = {mode, x, y, offset, count, grab, lo:manual ? manual.lo : view.lo, hi:manual ? manual.hi : view.hi, ph:view.ph, inPrice:y < view.ph};
+    if(mode === 'handle' || mode === 'move'){
+      g0.before = snapshot();
+      g0.orig = JSON.parse(JSON.stringify(sel));
+      g0.index = d => Math.round(indexOf(d.t));
+    }
   }
 }
 cv.onpointerdown = e => {
   cv.setPointerCapture(e.pointerId); cancelAnimationFrame(glide);
   pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY}); begin(); clearTimeout(hold); holding = false; pick = null;
   tap = pts.size === 1 ? {x:e.offsetX, y:e.offsetY} : null; trail = [];
+  if(tap && g0 && g0.mode === 'draw') aim(tap.x, tap.y);
   if(tap && !tool && g0 && g0.mode === 'pan'){ const px = e.offsetX; hold = setTimeout(() => { holding = true; tap = null; pick = at(px); draw() }, 350) }
   draw();
 };
@@ -465,13 +571,22 @@ cv.onpointermove = e => {
   pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY}); const p = [...pts.values()];
   if(tap && Math.hypot(e.offsetX-tap.x, e.offsetY-tap.y) > 6){ tap = null; clearTimeout(hold) }
   if(g0.mode === 'pinch' && p.length > 1){
-    clearTimeout(hold);
+    clearTimeout(hold); preview = null;
     count = g0.count*g0.dist/Math.max(20, Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y)); clamp();
     offset = data.length - count - g0.anchor + (p[0].x + p[1].x)/2/plotW()*count;
-  } else if(holding) pick = at(e.offsetX);
+  } else if(g0.mode === 'draw') aim(e.offsetX, e.offsetY);
+  else if(holding) pick = at(e.offsetX);
   else if(!tap){
     const dx = e.offsetX - g0.x, dy = e.offsetY - g0.y;
-    if(g0.mode === 'price'){
+    if(g0.mode === 'handle' || g0.mode === 'move'){
+      if(!g0.saved){ remember(g0.before); g0.saved = true }
+      if(g0.mode === 'handle') g0.grab.set(pointAt(Math.max(0, Math.min(view.pw, e.offsetX)), Math.max(0, Math.min(view.ph, e.offsetY))));
+      else {
+        const di = Math.round(dx/view.step), dp = -dy/view.ph*(view.hi - view.lo), o = g0.orig;
+        if(sel.type === 'hline') sel.p = o.p + dp;
+        for(const k of ['a','b']) if(o[k]) sel[k] = {t:timeAt(g0.index(o[k]) + di), p:o[k].p + (sel.type === 'vline' ? 0 : dp)};
+      }
+    } else if(g0.mode === 'price'){
       const mid = (g0.hi + g0.lo)/2, half = (g0.hi - g0.lo)/2*Math.exp(Math.max(-600, Math.min(600, dy))/180);
       manual = {lo:mid-half, hi:mid+half}; $('#auto').hidden = false;
     } else if(g0.mode === 'time'){
@@ -501,9 +616,16 @@ function end(e, ok){
   const t = tap, mode = g0 && g0.mode; tap = null; holding = false; pick = null;
   if(pts.size){ begin(); trail = []; return draw() }
   g0 = null;
-  if(ok && t && tool) place(t.x, t.y);
-  else if(ok && t){ const now = performance.now(); if(now - lastTap < 300){ lastTap = 0; return resetView() } lastTap = now }
-  else if(ok && mode === 'pan') fling();
+  if(mode === 'draw'){ if(ok) commit(); else preview = null; return draw() }
+  if(mode === 'handle' || mode === 'move') saveDrawings();
+  if(ok && t){
+    const inPlot = view && t.x <= view.pw && t.y < view.ph, found = inPlot ? findShape(t.x, t.y) : null;
+    if(inPlot && (found || sel)){
+      // Chạm vào hình để chọn, chạm chỗ trống để bỏ chọn
+      if(!(sel && hits(sel, t.x, t.y))) sel = found || null;
+      lastTap = 0; editbar();
+    } else { const now = performance.now(); if(now - lastTap < 300){ lastTap = 0; return resetView() } lastTap = now }
+  } else if(ok && mode === 'pan') fling();
   draw();
 }
 cv.onpointerup = e => end(e, true); cv.onpointercancel = e => end(e, false);
