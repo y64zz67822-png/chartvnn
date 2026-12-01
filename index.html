@@ -62,7 +62,7 @@ p{font-size:13px;color:var(--mute);line-height:1.5}a{color:var(--acc)}
 
 <section class="screen" id="detail" hidden>
   <header><button id="back" aria-label="Quay lại">‹</button><h1 id="title"></h1>
-    <select id="type" aria-label="Kiểu biểu đồ"><option value="candle">Nến</option><option value="line">Đường</option><option value="area">Vùng</option></select></header>
+    <button id="crossBtn" aria-label="Ẩn con trỏ" hidden>✕</button><select id="type" aria-label="Kiểu biểu đồ"><option value="candle">Nến</option><option value="line">Đường</option><option value="area">Vùng</option></select></header>
   <div class="bar" id="tfs"></div>
   <div class="bar" id="inds"></div>
   <div id="info"></div>
@@ -267,12 +267,12 @@ let typing; $('#q').oninput = () => { clearTimeout(typing); typing = setTimeout(
 
 // ---------- Biểu đồ ----------
 const cv = $('#chart'), g = cv.getContext('2d'), AXIS = 62;
-let cur = null, data = [], calc = {}, count = 60, offset = -3, pick = null, manual = null, preview = null, sel = null, glide = 0, timer, run = 0, view = null, tool = null, first = null;
+let cur = null, data = [], calc = {}, count = 60, offset = -3, pick = null, cross = null, manual = null, preview = null, sel = null, glide = 0, timer, run = 0, view = null, tool = null, first = null;
 const key = () => cur[0] + ':' + cur[1];
 function stop(){ run++; clearTimeout(timer); cancelAnimationFrame(glide) }
 function openChart(item){ cur = item; prefs.last = item; save(); $('#title').textContent = item[1]; if(screen === 'detail') load(true); else show('detail') }
 function load(reset){
-  stop(); if(reset){ data = []; offset = -3; count = 60; manual = null; $('#auto').hidden = true } pick = null; tool = null; first = null; preview = null; sel = null; view = null;
+  stop(); if(reset){ data = []; offset = -3; count = 60; manual = null; $('#auto').hidden = true } pick = null; cross = null; tool = null; first = null; preview = null; sel = null; view = null;
   $('#msg').textContent = 'Đang tải…'; buttons(); draw(); tick(run);
 }
 async function tick(mine){
@@ -370,7 +370,10 @@ function draw(){
     g.fillStyle = col; g.fillRect(pw, ly-8, AXIS, 16); g.fillStyle = '#fff'; g.fillText(fmt(lastC.c), pw+4, ly);
   }
 
-  const i = pick === null ? n-1 : Math.max(0, Math.min(n-1, pick)), idx = start+i, c = part[i];
+  const showX = !!cross && cross.a >= start && cross.a < end;
+  $('#crossBtn').hidden = !cross;
+  const cp = showX ? cross.a - start : pick;
+  const i = cp === null ? n-1 : Math.max(0, Math.min(n-1, cp)), idx = start+i, c = part[i];
   const num = v => v === null ? '–' : v.toFixed(Math.abs(v) >= 1 ? 2 : 5);
   subs.forEach((name, s) => {
     const top = ph + s*sh;
@@ -382,7 +385,7 @@ function draw(){
       g.fillStyle = C.text; g.fillText('RSI 14: ' + num(calc.rsi[idx]), 4, top+10);
     } else {
       const [line, sig, hist] = calc.macd;
-      const max = Math.max(...[line,sig,hist].flatMap(a => slice(a).map(v => Math.abs(v || 0)))) || 1;
+      const max = Math.max(...[line,sig,hist].flatMap(a => slice(a).map(v => Math.abs(v || 0)))) || 1; view.macdMax = max;
       const yy = v => top + sh/2 - v/max*(sh/2 - 4);
       clip(top, sh, () => {
         slice(hist).forEach((v,k) => { if(v === null) return; g.globalAlpha = 0.5; g.fillStyle = v >= 0 ? C.up : C.down; g.fillRect(x(k)-step*0.35, Math.min(yy(v),yy(0)), Math.max(1,step*0.7), Math.abs(yy(v)-yy(0))); g.globalAlpha = 1 });
@@ -393,7 +396,26 @@ function draw(){
   });
   g.fillStyle = C.mute; g.fillText(date(part[0].t), 0, h-8);
   g.textAlign = 'right'; g.fillText(date(part.at(-1).t), pw, h-8); g.textAlign = 'left';
-  if(pick !== null){ g.fillStyle = C.mute; g.fillRect(x(i), 0, 1, bottom); g.fillRect(0, y(c.c), pw, 1) }
+  if(showX){
+    const inMain = cross.p !== undefined, cy = Math.max(0, Math.min(bottom, inMain ? y(cross.p) : cross.sy)), cx = x(i);
+    let val, text;
+    if(inMain){ val = cross.p; text = fmt(val) }
+    else {
+      const k = Math.min(subs.length-1, Math.floor((cy-ph)/sh)), top = ph + k*sh;
+      if(subs[k] === 'rsi'){ val = 100 - (cy-top-4)/(sh-8)*100; text = val.toFixed(2) }
+      else { val = (top + sh/2 - cy)/(sh/2 - 4)*(view.macdMax || 1); text = val.toFixed(Math.abs(val) >= 1 ? 2 : 5) }
+    }
+    g.save(); g.strokeStyle = C.text; g.globalAlpha = 0.75; g.lineWidth = 1; g.setLineDash([5,4]);
+    g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, bottom); g.moveTo(0, cy); g.lineTo(pw, cy); g.stroke(); g.restore();
+    g.textAlign = 'left'; g.fillStyle = '#363a45'; g.fillRect(pw, cy-9, AXIS, 18); g.fillStyle = '#fff'; g.fillText(text, pw+4, cy);
+    const label = new Date(c.t).toLocaleString('vi-VN', ['1d','1w'].includes(prefs.tf) ? {weekday:'short',day:'numeric',month:'short',year:'2-digit'} : {weekday:'short',day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const tw = g.measureText(label).width + 12, lx = Math.max(0, Math.min(pw - tw, cx - tw/2));
+    g.fillStyle = '#363a45'; g.fillRect(lx, h-17, tw, 17); g.fillStyle = '#fff'; g.fillText(label, lx+6, h-8);
+    if(inMain){ const pc = (val/lastC.c - 1)*100; $('#info').dataset.cursor = `Con trỏ ${text} (${pc >= 0 ? '+' : ''}${pc.toFixed(2)}% so với giá hiện tại)` }
+    else $('#info').dataset.cursor = `Con trỏ ${subs[Math.min(subs.length-1, Math.floor((cy-ph)/sh))].toUpperCase()} ${text}`;
+  } else { delete $('#info').dataset.cursor;
+    if(pick !== null){ g.fillStyle = C.mute; g.fillRect(x(i), 0, 1, bottom); g.fillRect(0, y(c.c), pw, 1) } }
+  if($('#info').dataset.cursor) $('#info').append(el('div','',$('#info').dataset.cursor));
   $('#info').append(el('div','',date(c.t)), el('div', c.c >= c.o ? 'up':'down', `O ${fmt(c.o)}  H ${fmt(c.h)}  L ${fmt(c.l)}  C ${fmt(c.c)}`));
 }
 
@@ -522,6 +544,13 @@ $('#undo').onclick = () => {
   sel = null; editbar(); draw();
 };
 $('#clear').onclick = () => { if(shapes().length && confirm('Xóa hết hình vẽ của ' + cur[1] + '?')){ remember(); delete drawings[key()]; saveDrawings(); sel = null; editbar(); draw() } };
+$('#crossBtn').onclick = () => { cross = null; draw() };
+function setCross(px, py){
+  if(!view || !data.length || px > view.pw + 1 || py > view.bottom + 1) return;
+  px = Math.max(0, Math.min(view.pw, px)); py = Math.max(0, Math.min(view.bottom, py));
+  const a = Math.max(0, Math.min(data.length-1, view.start + at(px)));
+  cross = py <= view.ph ? {a, p:priceAt(py)} : {a, sy:py};
+}
 $('#type').onchange = e => { prefs.type = e.target.value; save(); draw() };
 
 // ---------- Cử chỉ ----------
@@ -550,6 +579,7 @@ function begin(){
       const h = handles(sel).find(h => Math.hypot(h.x-x, h.y-y) < 22);
       if(h){ mode = 'handle'; grab = h } else if(hits(sel, x, y)) mode = 'move';
     }
+    if(mode === 'pan' && cross && x <= plotW() && y < view.bottom){ const cx = (cross.a - view.start + view.shift + 0.5)*view.step, cy = cross.p !== undefined ? sy(cross.p) : cross.sy; if(Math.abs(x-cx) < 26 || Math.abs(y-cy) < 26) mode = 'cross' }
     g0 = {mode, x, y, offset, count, grab, lo:manual ? manual.lo : view.lo, hi:manual ? manual.hi : view.hi, ph:view.ph, inPrice:y < view.ph};
     if(mode === 'handle' || mode === 'move'){
       g0.before = snapshot();
@@ -562,8 +592,9 @@ cv.onpointerdown = e => {
   cv.setPointerCapture(e.pointerId); cancelAnimationFrame(glide);
   pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY}); begin(); clearTimeout(hold); holding = false; pick = null;
   tap = pts.size === 1 ? {x:e.offsetX, y:e.offsetY} : null; trail = [];
+  if(g0 && g0.mode === 'cross') setCross(e.offsetX, e.offsetY);
   if(tap && g0 && g0.mode === 'draw') aim(tap.x, tap.y);
-  if(tap && !tool && g0 && g0.mode === 'pan'){ const px = e.offsetX; hold = setTimeout(() => { holding = true; tap = null; pick = at(px); draw() }, 350) }
+  if(tap && !tool && g0 && g0.mode === 'pan'){ const px = e.offsetX, py = e.offsetY; hold = setTimeout(() => { holding = true; tap = null; g0.mode = 'cross'; setCross(px, py); draw() }, 350) }
   draw();
 };
 cv.onpointermove = e => {
@@ -574,7 +605,8 @@ cv.onpointermove = e => {
     clearTimeout(hold); preview = null;
     count = g0.count*g0.dist/Math.max(20, Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y)); clamp();
     offset = data.length - count - g0.anchor + (p[0].x + p[1].x)/2/plotW()*count;
-  } else if(g0.mode === 'draw') aim(e.offsetX, e.offsetY);
+  } else if(g0.mode === 'cross') setCross(e.offsetX, e.offsetY);
+  else if(g0.mode === 'draw') aim(e.offsetX, e.offsetY);
   else if(holding) pick = at(e.offsetX);
   else if(!tap){
     const dx = e.offsetX - g0.x, dy = e.offsetY - g0.y;
@@ -616,6 +648,10 @@ function end(e, ok){
   const t = tap, mode = g0 && g0.mode; tap = null; holding = false; pick = null;
   if(pts.size){ begin(); trail = []; return draw() }
   g0 = null;
+  if(mode === 'cross'){
+    if(ok && t){ const now = performance.now(); if(now - lastTap < 300){ lastTap = 0; cross = null; return resetView() } lastTap = now }
+    return draw();
+  }
   if(mode === 'draw'){ if(ok) commit(); else preview = null; return draw() }
   if(mode === 'handle' || mode === 'move') saveDrawings();
   if(ok && t){
@@ -624,7 +660,7 @@ function end(e, ok){
       // Chạm vào hình để chọn, chạm chỗ trống để bỏ chọn
       if(!(sel && hits(sel, t.x, t.y))) sel = found || null;
       lastTap = 0; editbar();
-    } else { const now = performance.now(); if(now - lastTap < 300){ lastTap = 0; return resetView() } lastTap = now }
+    } else { const now = performance.now(); if(now - lastTap < 300){ lastTap = 0; cross = null; return resetView() } lastTap = now; setCross(t.x, t.y) }
   } else if(ok && mode === 'pan') fling();
   draw();
 }
